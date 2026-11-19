@@ -1575,15 +1575,32 @@ class FlowModelWrapper(BaseModelWrapper):
         path = (grid.to(dtype).view(-1, 1, 1).expand(-1, 1, length)
                 if grid.ndim == 1 else grid[:length].to(dtype).T.unsqueeze(1))
         cache_len = past.get_seq_length()
+        num_fwd = 0
+        # Inference-only self-conditioning: bootstrap once, then carry each
+        # step's prediction into the next map evaluation.
+        self_condition = None
         for step, (source, target) in enumerate(zip(path[:-1], path[1:])):
             condition = self._compose_flowmap_time_condition(source, target)
+            if self.enable_self_cond and self_condition is None:
+                logits, _, _ = self._forward_backbone(
+                    state, condition, mask, past_key_values=past,
+                    use_cache=False, position_ids=positions)
+                trim_kv_cache(past, past.get_seq_length() - cache_len)
+                self_condition = (F.softmax(logits.float(), dim=-1).to(dtype)
+                                  @ self.embed_tokens.weight).detach()
+                num_fwd += 1
+            model_input = (self._apply_self_cond(state, self_condition)
+                           if self.enable_self_cond else state)
             logits, _, _ = self._forward_backbone(
-                state, condition, mask, past_key_values=past,
+                model_input, condition, mask, past_key_values=past,
                 use_cache=False, position_ids=positions)
             trim_kv_cache(past, past.get_seq_length() - cache_len)
+            num_fwd += 1
             if step == len(path) - 2:
-                return logits.float(), len(path) - 1
+                return logits.float(), num_fwd
             delta = F.softmax(logits.float(), dim=-1).to(dtype) @ self.embed_tokens.weight
+            if self.enable_self_cond:
+                self_condition = delta.detach()
             if grid.ndim == 1:
                 s, t = grid[step].item(), grid[step + 1].item()
                 updated = state + (t - s) * (delta - state) / max(1 - s, 1e-6)
