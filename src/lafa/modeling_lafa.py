@@ -154,7 +154,7 @@ class LafaForCausalLM(FlowModelWrapper):
     @torch.no_grad()
     def generate(self, inputs=None, generation_config=None, *, input_ids=None,
                  attention_mask=None, gen_mode='flow', max_new_tokens=None,
-                 num_steps=4, grid_mode='warp', cfg_scale=1.0,
+                 num_steps=4, grid_mode='warp', cfg_scale=None,
                  noise_scale_override=0.1, seed=42, return_dict_in_generate=False,
                  do_sample=None, temperature=None, self_cond=None, **kwargs):
         ids = input_ids if input_ids is not None else inputs
@@ -187,6 +187,9 @@ class LafaForCausalLM(FlowModelWrapper):
             params.update(grid_mode=grid_mode)
         else:
             method = self.generate_flow
+            # Prefix guidance 8.0 is the paper setting; flow map students decode without it.
+            if cfg_scale is None:
+                cfg_scale = 1.0 if self._two_time else 8.0
             params.update(num_steps=num_steps, grid_mode=grid_mode, cfg_scale=cfg_scale)
         unknown = set(kwargs) - set(inspect.signature(method).parameters)
         # generate_flow delegates to the legacy implementation's signature.

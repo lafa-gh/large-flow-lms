@@ -24,7 +24,7 @@ All schemes reuse the prefix KV cache and decode greedily.
 | Argument | Default | Meaning |
 |---|---|---|
 | `num_steps` | 4 | Euler steps per block (`flow`) |
-| `cfg_scale` | 1.0 | Prefix guidance scale `g` (`flow`). The paper uses 8. Students use 1. |
+| `cfg_scale` | 8.0 (students: 1.0) | Prefix guidance scale `g` (`flow`). 8 is the paper setting; flow map students decode without guidance. |
 | `noise_scale_override` | 0.1 | Inference noise scale `σ` |
 | `threshold` | 0 (off) | Confidence threshold `λ` |
 | `self_cond` | checkpoint setting | Self-conditioning in flow decoding. It adds one forward per block; set `False` for one-step drafts. |

@@ -100,7 +100,7 @@ output = model.generate(
     gen_mode="flow",
     num_steps=4,
     noise_scale_override=0.1,
-    cfg_scale=1.0,
+    cfg_scale=8.0,
     max_new_tokens=128,
 )
 
